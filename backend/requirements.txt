@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+gunicorn
+networkx
+pydantic
+groq
+python-dotenv
+httpx

@@ -1,0 +1,26 @@
+# Raw Business Data & Agent Context
+sap-o2c-data/
+context.md
+task.md
+schema-samples.txt
+image.png
+Query.png
+
+# Environment Variables & Secrets
+.env
+backend/.env
+frontend/.env
+
+# Python Compiled Caches
+__pycache__/
+*.pyc
+
+# Node/React Builds and Caches
+node_modules/
+dist/
+
+# IDE Settings
+.vscode/
+
+# Virtual Environments
+.venv/
