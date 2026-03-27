@@ -64,7 +64,7 @@ export default function ChatPanel({ onHighlightIds }) {
     setIsLoading(true);
 
     try {
-      const res = await axios.post(`/api/chat`, {
+      const res = await axios.post(`${API_URL}/api/chat`, {
         message: textToSend,
         history: historyPayload
       });
@@ -75,7 +75,7 @@ export default function ChatPanel({ onHighlightIds }) {
 
       // Node ID highlighting logic
       // Find numbers that are purely IDs to pulse in the frontend graph
-      const possibleIds = (data.answer.match(/\\b\\d+\\b/g) || []);
+      const possibleIds = (data.answer.match(/\b\d{6,}\b/g) || []);
       if (onHighlightIds && possibleIds.length > 0) {
           onHighlightIds(possibleIds);
       } else if (onHighlightIds) {

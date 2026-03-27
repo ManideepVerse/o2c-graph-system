@@ -8,8 +8,17 @@ import time
 env_path = os.path.join(os.path.dirname(__file__), '.env')
 load_dotenv(env_path)
 
-# Initialize the Groq client
-client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
+# Lazily initialized — avoids crash at import if GROQ_API_KEY is missing
+_groq_client = None
+
+def get_groq_client() -> Groq:
+    global _groq_client
+    if _groq_client is None:
+        api_key = os.environ.get("GROQ_API_KEY")
+        if not api_key:
+            raise RuntimeError("GROQ_API_KEY is not set in the environment.")
+        _groq_client = Groq(api_key=api_key)
+    return _groq_client
 
 DB_PATH = os.path.join(os.path.dirname(__file__), 'o2c.db')
 
@@ -70,7 +79,7 @@ IMPORTANT JOINS:
     
     prompt = f"{system_prompt}\n\nChat history:\n{chat_history}\n\nCurrent Question: {message}\n\nReturn ONLY the SQL query, or OFF_TOPIC:"
     
-    response = client.chat.completions.create(
+    response = get_groq_client().chat.completions.create(
         model="llama-3.3-70b-versatile",
         messages=[{"role": "user", "content": prompt}],
         temperature=0.0
@@ -81,9 +90,9 @@ IMPORTANT JOINS:
     if not text:
        return "OFF_TOPIC"
     
-    text = re.sub(r"^```sql\n", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"^```\n", "", text)
-    text = re.sub(r"\n```$", "", text)
+    text = re.sub(r"^```sql\s*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^```\s*", "", text)
+    text = re.sub(r"\s*```$", "", text)
     text = text.strip()
     return text
 
@@ -120,7 +129,7 @@ Database Results: {rows_data[:20]}
 
 Format your answer nicely for the user. Do not mention SQLite or inner database mechanisms, just explain the real-world answer."""
     
-    resp = client.chat.completions.create(
+    resp = get_groq_client().chat.completions.create(
         model="llama-3.3-70b-versatile",
         messages=[{"role": "user", "content": prompt}],
         temperature=0.3

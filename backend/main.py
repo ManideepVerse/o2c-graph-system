@@ -5,6 +5,7 @@ import sqlite3
 import os
 
 from .graph import get_initial_graph, get_node_neighbors
+from .llm import chat_with_data
 
 app = FastAPI(title="SAP O2C Graph API")
 
@@ -56,7 +57,7 @@ def api_schema():
     conn.close()
     return {"schema": "\\n".join(schema_lines)}
 
-from .llm import chat_with_data
+
 
 @app.post("/api/chat")
 def api_chat(req: ChatRequest):

@@ -1,6 +1,7 @@
 import sqlite3
 import networkx as nx
 import os
+import random
 from typing import Dict, Any, List
 
 DB_PATH = os.path.join(os.path.dirname(__file__), 'o2c.db')
@@ -31,7 +32,9 @@ def build_graph() -> None:
         ("journal_entry_items_accounts_receivable", ["accountingDocument", "accountingDocumentItem"], "JournalEntry", "#A855F7"),
         ("payments_accounts_receivable", "clearingAccountingDocument", "Payment", "#EAB308"),
         ("products", "product", "Product", "#14B8A6"),
-        ("plants", "plant", "Plant", "#6B7280")
+        ("plants", "plant", "Plant", "#6B7280"),
+        ("business_partner_addresses", "businessPartner", "Address", "#EC4899"),
+        ("product_descriptions", "product", "ProductDescription", "#06B6D4"),
     ]
     
     for t in tables:
@@ -63,31 +66,37 @@ def build_graph() -> None:
     fetch_edges("SELECT salesOrder, salesOrderItem FROM sales_order_items", "SalesOrder", "SalesOrderItem", ["salesOrder"], ["salesOrder", "salesOrderItem"])
     fetch_edges("SELECT referenceSdDocument, referenceSdDocumentItem, deliveryDocument, deliveryDocumentItem FROM outbound_delivery_items", "SalesOrderItem", "DeliveryItem", ["referenceSdDocument", "referenceSdDocumentItem"], ["deliveryDocument", "deliveryDocumentItem"])
     fetch_edges("SELECT deliveryDocument, deliveryDocumentItem FROM outbound_delivery_items", "DeliveryItem", "DeliveryHeader", ["deliveryDocument", "deliveryDocumentItem"], ["deliveryDocument"])
-    fetch_edges("SELECT referenceSdDocument, billingDocument FROM billing_document_items", "DeliveryHeader", "BillingDocument", ["referenceSdDocument"], ["billingDocument"])
+    fetch_edges("SELECT deliveryDocument, billingDocument FROM billing_document_items", "DeliveryHeader", "BillingDocument", ["deliveryDocument"], ["billingDocument"])
     fetch_edges("SELECT referenceDocument, accountingDocument, accountingDocumentItem FROM journal_entry_items_accounts_receivable WHERE referenceDocument IS NOT NULL", "BillingDocument", "JournalEntry", ["referenceDocument"], ["accountingDocument", "accountingDocumentItem"])
     fetch_edges("SELECT accountingDocument, accountingDocumentItem, clearingAccountingDocument FROM payments_accounts_receivable", "JournalEntry", "Payment", ["accountingDocument", "accountingDocumentItem"], ["clearingAccountingDocument"])
     fetch_edges("SELECT salesOrder, salesOrderItem, material FROM sales_order_items", "SalesOrderItem", "Product", ["salesOrder", "salesOrderItem"], ["material"])
     fetch_edges("SELECT deliveryDocument, deliveryDocumentItem, plant FROM outbound_delivery_items", "DeliveryItem", "Plant", ["deliveryDocument", "deliveryDocumentItem"], ["plant"])
+    fetch_edges("SELECT businessPartner FROM business_partner_addresses", "Customer", "Address", ["businessPartner"], ["businessPartner"])
+    fetch_edges("SELECT product FROM product_descriptions", "Product", "ProductDescription", ["product"], ["product"])
 
     print(f"InMemory Graph Summary: {GRAPH.number_of_nodes()} nodes, {GRAPH.number_of_edges()} edges")
     GRAPH_BUILT = True
     conn.close()
 
-def get_initial_graph(limit_per_type: int = 25) -> Dict[str, Any]:
+def get_initial_graph(limit_per_type: int = 40) -> Dict[str, Any]:
     global GRAPH, GRAPH_BUILT
     if not GRAPH_BUILT:
         build_graph()
-        
-    type_counts = {}
+
+    # Group nodes by type first, then sample up to limit from each group
+    from collections import defaultdict
+    groups: Dict[str, List] = defaultdict(list)
+    for n, data in GRAPH.nodes(data=True):
+        groups[data.get('type', 'Unknown')].append((n, data))
+
+    # Shuffle within each group and sample evenly
     selected_nodes = []
     selected_node_ids = set()
-    
-    for n, data in GRAPH.nodes(data=True):
-        node_type = data.get('type', 'Unknown')
-        if type_counts.get(node_type, 0) < limit_per_type:
+    for node_type, group in groups.items():
+        random.shuffle(group)
+        for n, data in group[:limit_per_type]:
             selected_nodes.append(data)
             selected_node_ids.add(n)
-            type_counts[node_type] = type_counts.get(node_type, 0) + 1
             
     edges = []
     for u, v, data in GRAPH.edges(data=True):
