@@ -4,8 +4,8 @@ from pydantic import BaseModel
 import sqlite3
 import os
 
-from .graph import get_initial_graph, get_node_neighbors
-from .llm import chat_with_data
+from graph import get_initial_graph, get_node_neighbors
+from llm import chat_with_data
 
 app = FastAPI(title="SAP O2C Graph API")
 
